@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
+import { DEFAULT_NOMINEES, DEFAULT_QUESTIONS } from '../constants/partyDefaults';
 import type { GameSession } from '../types/party';
 import { sanitizeLines } from '../utils/tally';
 
@@ -174,20 +175,29 @@ export function HostSetupDrawer({
 
           {/* 5 Questions Editor */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-mono text-sky-200">
                 QUESTIONS ({questions.length} / 10)
               </p>
-              {questions.length < 10 && (
+              <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  onClick={handleAddQuestion}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200 cursor-pointer"
+                  onClick={() => setQuestions([...DEFAULT_QUESTIONS])}
+                  className="text-xs font-semibold text-amber-300 hover:text-amber-200 underline cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Question</span>
+                  Load Preloaded Questions ({DEFAULT_QUESTIONS.length})
                 </button>
-              )}
+                {questions.length < 10 && (
+                  <button
+                    type="button"
+                    onClick={handleAddQuestion}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-sky-200 hover:text-white cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Question</span>
+                  </button>
+                )}
+              </div>
             </div>
             <div className="space-y-2.5">
               {questions.map((q, idx) => (
@@ -218,18 +228,27 @@ export function HostSetupDrawer({
             </div>
           </div>
 
-          {/* 40 Preloaded Nominees Bulk-Paste Area */}
+          {/* Preloaded Nominees Bulk-Paste Area */}
           <div className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <label htmlFor="setup-nominees" className="text-xs font-mono text-sky-200">
                 PRELOADED VOTING CHOICES (ONE NAME PER LINE)
               </label>
-              <span className="font-mono text-xs text-amber-300 tabular-nums">
-                {parsedNominees.length} / 60 names
-              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setNomineesText(DEFAULT_NOMINEES.join('\n'))}
+                  className="text-xs font-semibold text-amber-300 hover:text-amber-200 underline cursor-pointer"
+                >
+                  Load Preloaded UpCodes List ({DEFAULT_NOMINEES.length})
+                </button>
+                <span className="font-mono text-xs text-sky-200/80 tabular-nums">
+                  {parsedNominees.length} / 60 names
+                </span>
+              </div>
             </div>
             <p className="text-xs text-sky-200/70">
-              Paste your 40 UpCodes teammate names below (one per line). Duplicates and blank lines are cleaned automatically.
+              Edit or paste UpCodes teammate names below (one per line). Duplicates and blank lines are cleaned automatically.
             </p>
             <textarea
               id="setup-nominees"

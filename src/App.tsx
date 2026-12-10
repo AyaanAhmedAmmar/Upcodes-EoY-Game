@@ -16,7 +16,12 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
-import { DEFAULT_GAME_ID, PRIMARY_ADMIN_EMAIL } from './constants/partyDefaults';
+import {
+  DEFAULT_GAME_ID,
+  DEFAULT_NOMINEES,
+  DEFAULT_QUESTIONS,
+  PRIMARY_ADMIN_EMAIL,
+} from './constants/partyDefaults';
 import type { GameSession, LobbyPlayer, RoundVote } from './types/party';
 import {
   finishPartyGame,
@@ -416,6 +421,31 @@ function PartyPortal() {
     await removeLobbyPlayer(gameId, targetPlayerId);
   };
 
+  const hasPlaceholderRoster = Boolean(
+    isAdmin && game && game.nominees.includes('Aarav Patel')
+  );
+  const hasPlaceholderQuestions = Boolean(
+    isAdmin &&
+      game &&
+      game.questions.some((q) => q.includes('building code section'))
+  );
+  const needsPreloadedSync = hasPlaceholderRoster || hasPlaceholderQuestions;
+
+  const handleApplyPreloadedContent = async () => {
+    if (!isAdmin || !game) return;
+    setHostBusy(true);
+    try {
+      await updatePartySetup(gameId, {
+        title: game.title,
+        questions: hasPlaceholderQuestions ? DEFAULT_QUESTIONS : game.questions,
+        nominees: hasPlaceholderRoster ? DEFAULT_NOMINEES : game.nominees,
+        roundDurationSec: game.roundDurationSec,
+      });
+    } finally {
+      setHostBusy(false);
+    }
+  };
+
   const handleTopBarHostAction = () => {
     if (isAdmin) {
       if (game) {
@@ -439,6 +469,32 @@ function PartyPortal() {
         onToggleMute={() => setMuted((m) => !m)}
         onPrimaryHostAction={handleTopBarHostAction}
       />
+
+      {needsPreloadedSync && (
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="px-4 py-3 rounded-xl bg-[#2563EB]/20 border border-sky-400/40 text-sky-100 text-sm flex flex-wrap items-center justify-between gap-4">
+            <span>
+              Your updated{' '}
+              <strong>
+                {hasPlaceholderRoster && hasPlaceholderQuestions
+                  ? `${DEFAULT_NOMINEES.length} UpCodes participants & ${DEFAULT_QUESTIONS.length} questions`
+                  : hasPlaceholderQuestions
+                    ? `${DEFAULT_QUESTIONS.length} party questions`
+                    : `${DEFAULT_NOMINEES.length} UpCodes participants`}
+              </strong>{' '}
+              are preloaded and ready to replace the sample content in this live room.
+            </span>
+            <button
+              type="button"
+              disabled={hostBusy}
+              onClick={() => void handleApplyPreloadedContent()}
+              className="px-4 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-[#0B1F3A] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+            >
+              {hostBusy ? 'Updating...' : 'Apply Live Now'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {authBannerError && (
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
