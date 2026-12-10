@@ -1,0 +1,8 @@
+{
+  "name": "UpCodes Blueprint Party",
+  "description": "Live multiplayer Who's Most Likely To voting portal for UpCodes' year-end virtual party with real-time lobby, 20-second voting rounds, host pacing controls, and Top 3 podium reveals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

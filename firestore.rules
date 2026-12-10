@@ -1,0 +1,264 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPrimaryAdmin() {
+      return isVerifiedEmail() && request.auth.token.email == 'ayaanahmedammar@gmail.com';
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || (
+        isVerifiedEmail() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidGameSession(data) {
+      return data.keys().hasAll([
+        'title',
+        'status',
+        'currentQuestionIndex',
+        'roundDurationSec',
+        'roundEndsAt',
+        'questions',
+        'nominees',
+        'hostUid',
+        'sessionVersion',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title',
+        'status',
+        'currentQuestionIndex',
+        'roundDurationSec',
+        'roundEndsAt',
+        'questions',
+        'nominees',
+        'hostUid',
+        'sessionVersion',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.status is string && data.status in ['lobby', 'voting', 'results', 'finished'] &&
+      data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 10 &&
+      data.questions[0] is string && data.questions[0].size() >= 1 && data.questions[0].size() <= 240 &&
+      data.currentQuestionIndex is int && data.currentQuestionIndex >= 0 && data.currentQuestionIndex < data.questions.size() &&
+      data.roundDurationSec is int && data.roundDurationSec >= 5 && data.roundDurationSec <= 120 &&
+      data.roundEndsAt is int && data.roundEndsAt >= 0 &&
+      data.nominees is list && data.nominees.size() >= 2 && data.nominees.size() <= 60 &&
+      data.nominees[0] is string && data.nominees[0].size() >= 1 && data.nominees[0].size() <= 80 &&
+      isValidId(data.hostUid) &&
+      data.sessionVersion is int && data.sessionVersion >= 1 && data.sessionVersion <= 10000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPlayer(data, gameId, playerId) {
+      return data.keys().hasAll(['playerId', 'gameId', 'name', 'sessionVersion', 'joinedAt']) &&
+      data.keys().hasOnly(['playerId', 'gameId', 'name', 'sessionVersion', 'joinedAt']) &&
+      data.playerId is string && data.playerId.size() >= 4 && data.playerId.size() <= 64 &&
+      data.playerId.matches('^[a-zA-Z0-9_\\-]+$') && data.playerId == playerId &&
+      data.gameId is string && data.gameId == gameId &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+      data.sessionVersion is int && data.sessionVersion >= 1 && data.sessionVersion <= 10000 &&
+      data.joinedAt is timestamp;
+    }
+
+    function isValidVote(data, gameId, voteId) {
+      return data.keys().hasAll([
+        'gameId',
+        'sessionVersion',
+        'questionIndex',
+        'voterId',
+        'voterName',
+        'nomineeName',
+        'votedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'gameId',
+        'sessionVersion',
+        'questionIndex',
+        'voterId',
+        'voterName',
+        'nomineeName',
+        'votedAt'
+      ]) &&
+      data.gameId is string && data.gameId == gameId &&
+      data.sessionVersion is int && data.sessionVersion >= 1 && data.sessionVersion <= 10000 &&
+      data.questionIndex is int && data.questionIndex >= 0 && data.questionIndex <= 9 &&
+      data.voterId is string && data.voterId.size() >= 4 && data.voterId.size() <= 64 &&
+      data.voterId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.voterName is string && data.voterName.size() >= 1 && data.voterName.size() <= 50 &&
+      data.nomineeName is string && data.nomineeName.size() >= 1 && data.nomineeName.size() <= 80 &&
+      data.votedAt is timestamp &&
+      voteId == ('v' + string(data.sessionVersion) + '_q' + string(data.questionIndex) + '_' + data.voterId);
+    }
+
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+      data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+      isValidId(data.uid) && data.uid == uid &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+      data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /admins/{uid} (PII-isolated co-host directory)
+    // -------------------------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerifiedEmail() && (request.auth.uid == uid || isPrimaryAdmin());
+      allow list: if isPrimaryAdmin() && existing().uid is string;
+      allow create: if isPrimaryAdmin() && isValidId(uid) && isValidAdminUser(incoming(), uid) && incoming().createdAt == request.time;
+      allow update: if isPrimaryAdmin() && isValidId(uid) && isValidAdminUser(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+      allow delete: if isPrimaryAdmin() && isValidId(uid);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /games/{gameId} (Party Session State & Preloaded Roster)
+    // -------------------------------------------------------------------------
+    match /games/{gameId} {
+      // Zero-friction party guests fetch the known session document directly by ID (contains no PII).
+      allow get: if isValidId(gameId);
+      // Block collection-wide scraping.
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+        isValidId(gameId) &&
+        isValidGameSession(incoming()) &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(gameId) &&
+        isValidGameSession(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Host pacing transition (start voting, reveal results, advance question, finish)
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentQuestionIndex', 'roundEndsAt', 'updatedAt']) ||
+          // Action 2: Host setup update (edit title, 5 questions, 40 preloaded nominees, or timer seconds)
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'questions', 'nominees', 'roundDurationSec', 'updatedAt']) ||
+          // Action 3: Full party reset / new session generation
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentQuestionIndex', 'roundEndsAt', 'sessionVersion', 'updatedAt']) &&
+            incoming().sessionVersion == existing().sessionVersion + 1
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(gameId);
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /games/{gameId}/players/{playerId}
+      // -----------------------------------------------------------------------
+      match /players/{playerId} {
+        allow get: if isValidId(gameId) && isValidId(playerId) &&
+          exists(/databases/$(database)/documents/games/$(gameId));
+
+        // Pillar 8: List strictly scoped to parent gameId & valid sessionVersion (avoids latency-compensation race on parent get()).
+        allow list: if isValidId(gameId) &&
+          existing().gameId == gameId &&
+          existing().sessionVersion is int && existing().sessionVersion >= 1;
+
+        allow create: if isValidId(gameId) &&
+          isValidId(playerId) &&
+          isValidPlayer(incoming(), gameId, playerId) &&
+          incoming().joinedAt == request.time &&
+          exists(/databases/$(database)/documents/games/$(gameId)) &&
+          incoming().sessionVersion == get(/databases/$(database)/documents/games/$(gameId)).data.sessionVersion;
+
+        allow update: if isValidId(gameId) &&
+          isValidId(playerId) &&
+          isValidPlayer(incoming(), gameId, playerId) &&
+          incoming().playerId == existing().playerId &&
+          incoming().gameId == existing().gameId &&
+          incoming().joinedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sessionVersion', 'joinedAt']) &&
+          exists(/databases/$(database)/documents/games/$(gameId)) &&
+          incoming().sessionVersion == get(/databases/$(database)/documents/games/$(gameId)).data.sessionVersion;
+
+        allow delete: if isAdmin() && isValidId(gameId) && isValidId(playerId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /games/{gameId}/votes/{voteId}
+      // -----------------------------------------------------------------------
+      match /votes/{voteId} {
+        allow get: if isValidId(gameId) && isValidId(voteId) &&
+          exists(/databases/$(database)/documents/games/$(gameId));
+
+        // Pillar 8: List strictly scoped to parent gameId & valid sessionVersion.
+        allow list: if isValidId(gameId) &&
+          existing().gameId == gameId &&
+          existing().sessionVersion is int && existing().sessionVersion >= 1;
+
+        allow create: if isValidId(gameId) &&
+          isValidId(voteId) &&
+          isValidVote(incoming(), gameId, voteId) &&
+          incoming().votedAt == request.time &&
+          exists(/databases/$(database)/documents/games/$(gameId)) &&
+          exists(/databases/$(database)/documents/games/$(gameId)/players/$(incoming().voterId)) &&
+          get(/databases/$(database)/documents/games/$(gameId)).data.status == 'voting' &&
+          get(/databases/$(database)/documents/games/$(gameId)).data.sessionVersion == incoming().sessionVersion &&
+          get(/databases/$(database)/documents/games/$(gameId)).data.currentQuestionIndex == incoming().questionIndex &&
+          request.time.toMillis() <= (get(/databases/$(database)/documents/games/$(gameId)).data.roundEndsAt + 15000) &&
+          incoming().nomineeName in get(/databases/$(database)/documents/games/$(gameId)).data.nominees;
+
+        allow update: if isValidId(gameId) &&
+          isValidId(voteId) &&
+          isValidVote(incoming(), gameId, voteId) &&
+          incoming().gameId == existing().gameId &&
+          incoming().sessionVersion == existing().sessionVersion &&
+          incoming().questionIndex == existing().questionIndex &&
+          incoming().voterId == existing().voterId &&
+          incoming().voterName == existing().voterName &&
+          incoming().votedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nomineeName', 'votedAt']) &&
+          exists(/databases/$(database)/documents/games/$(gameId)) &&
+          get(/databases/$(database)/documents/games/$(gameId)).data.status == 'voting' &&
+          get(/databases/$(database)/documents/games/$(gameId)).data.sessionVersion == incoming().sessionVersion &&
+          get(/databases/$(database)/documents/games/$(gameId)).data.currentQuestionIndex == incoming().questionIndex &&
+          request.time.toMillis() <= (get(/databases/$(database)/documents/games/$(gameId)).data.roundEndsAt + 15000) &&
+          incoming().nomineeName in get(/databases/$(database)/documents/games/$(gameId)).data.nominees;
+
+        allow delete: if isAdmin() && isValidId(gameId) && isValidId(voteId);
+      }
+    }
+  }
+}

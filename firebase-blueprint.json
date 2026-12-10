@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Authoritative live party session state, preloaded 40-person nominee roster, 5 questions, and synchronized round countdown deadline.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display title of the UpCodes party session."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["lobby", "voting", "results", "finished"],
+          "description": "Current synchronized phase of the party game."
+        },
+        "currentQuestionIndex": {
+          "type": "integer",
+          "description": "Zero-based index of the active question (0 to 9)."
+        },
+        "roundDurationSec": {
+          "type": "integer",
+          "description": "Voting timer duration in seconds (default 20)."
+        },
+        "roundEndsAt": {
+          "type": "integer",
+          "description": "Epoch milliseconds timestamp when the active voting round closes, or 0 outside voting."
+        },
+        "questions": {
+          "type": "array",
+          "description": "Bounded list of up to 10 superlative questions."
+        },
+        "nominees": {
+          "type": "array",
+          "description": "Preloaded bounded list of up to 60 teammate names reused across all questions."
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the authenticated host who created the session."
+        },
+        "sessionVersion": {
+          "type": "integer",
+          "description": "Monotonically increasing session generation number for clean party resets."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the party session was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest host state transition or setup update."
+        }
+      },
+      "required": [
+        "title",
+        "status",
+        "currentQuestionIndex",
+        "roundDurationSec",
+        "roundEndsAt",
+        "questions",
+        "nominees",
+        "hostUid",
+        "sessionVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LobbyPlayer": {
+      "title": "LobbyPlayer",
+      "description": "Participant registered in the party lobby for a given session generation.",
+      "type": "object",
+      "properties": {
+        "playerId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Client-generated stable player session identifier."
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent party session identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Participant display name entered at join screen."
+        },
+        "sessionVersion": {
+          "type": "integer",
+          "description": "Active sessionVersion when the player joined."
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the player entered or updated their name."
+        }
+      },
+      "required": ["playerId", "gameId", "name", "sessionVersion", "joinedAt"]
+    },
+    "RoundVote": {
+      "title": "RoundVote",
+      "description": "Single deterministic ballot cast by one lobby player for one question in a session generation.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent party session identifier."
+        },
+        "sessionVersion": {
+          "type": "integer",
+          "description": "Session generation matching the parent GameSession."
+        },
+        "questionIndex": {
+          "type": "integer",
+          "description": "Zero-based index of the question being voted on."
+        },
+        "voterId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Player ID of the voter matching a registered LobbyPlayer."
+        },
+        "voterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Display name of the voter."
+        },
+        "nomineeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Selected teammate name from the parent GameSession nominees array."
+        },
+        "votedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the vote was cast or updated."
+        }
+      },
+      "required": [
+        "gameId",
+        "sessionVersion",
+        "questionIndex",
+        "voterId",
+        "voterName",
+        "nomineeName",
+        "votedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Co-host registry document granting host admin privileges to additional verified accounts.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the co-host."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Verified email address of the co-host."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Active party game sessions storing status, 5 questions, 40 preloaded nominees, and synchronized timer deadline."
+    },
+    "/games/{gameId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/LobbyPlayer" },
+      "description": "Live lobby participants for a given game session."
+    },
+    "/games/{gameId}/votes/{voteId}": {
+      "schema": { "$ref": "#/entities/RoundVote" },
+      "description": "Deterministic one-per-player-per-question ballots cast during active voting rounds."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Optional co-host admin records managed by the primary host."
+    }
+  }
+}
