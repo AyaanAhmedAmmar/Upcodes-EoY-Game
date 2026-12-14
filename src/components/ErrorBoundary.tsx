@@ -44,25 +44,27 @@ export class ErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="min-h-screen blueprint-grid flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-[#122B4D] border border-sky-300/25 rounded-xl p-8 text-slate-100 shadow-2xl">
-            <div className="flex items-center gap-3 text-amber-400 mb-4">
+        <div className="min-h-screen bg-party-blue-grid flex items-center justify-center p-6">
+          <div className="max-w-lg w-full party-card p-8">
+            <div className="flex items-center gap-3 text-[#E0473B] mb-3">
               <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h2 className="text-xl font-bold font-display">Connection Interrupted</h2>
+              <h2 className="text-2xl font-bold font-display text-[#0F1E3D]">
+                Connection Interrupted
+              </h2>
             </div>
-            <p className="text-sm text-slate-300 leading-relaxed mb-5">
+            <p className="text-base text-[#4A5670] leading-relaxed mb-5">
               Something went wrong while syncing with the live party room. Reload to reconnect cleanly.
             </p>
-            <div className="bg-[#0B1F3A] border border-sky-300/20 rounded-lg p-3.5 text-xs font-mono text-sky-200/90 break-words mb-6">
+            <div className="bg-[#0F1E3D] rounded-2xl p-4 text-xs text-[#B9C6E4] break-words mb-6">
               {displayMessage}
             </div>
             <button
               type="button"
               onClick={this.handleReload}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors cursor-pointer"
+              className="party-btn-primary inline-flex items-center gap-2 px-6 min-h-[48px] text-base cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              Reload Party Portal
+              <span>Reload Party Portal</span>
             </button>
           </div>
         </div>

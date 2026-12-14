@@ -53,6 +53,7 @@ import { PodiumResultsView } from './components/PodiumResultsView';
 import { GrandFinaleView } from './components/GrandFinaleView';
 import { HostCommandBar } from './components/HostCommandBar';
 import { HostSetupDrawer } from './components/HostSetupDrawer';
+import { PartyBackdropShapes } from './components/PartyBackdropShapes';
 
 const HEARTBEAT_INTERVAL_MS = 20_000;
 const PRESENCE_TIMEOUT_MS = 50_000;
@@ -580,24 +581,37 @@ function PartyPortal() {
     }
   };
 
+  const isWaitingLobbyBg = Boolean(
+    game && game.status === 'lobby' && (isJoinedInCurrentSession || presentationMode)
+  );
+
   return (
-    <div id="top" className={`min-h-screen blueprint-grid flex flex-col ${isAdmin && game ? 'pb-24' : 'pb-10'}`}>
-      <TopBar
-        game={game}
-        playerCount={displayedPlayers.length}
-        playerName={isJoinedInCurrentSession ? effectivePlayerName : null}
-        isAdmin={isAdmin}
-        muted={muted}
-        onToggleMute={() => setMuted((m) => !m)}
-        onPrimaryHostAction={handleTopBarHostAction}
-      />
+    <div
+      id="top"
+      className={`relative min-h-screen overflow-x-hidden flex flex-col ${
+        isWaitingLobbyBg ? 'bg-party-navy-grid' : 'bg-party-blue-grid'
+      } ${isAdmin && game ? 'pb-32' : 'pb-12'}`}
+    >
+      <PartyBackdropShapes />
+
+      <div className="relative z-20">
+        <TopBar
+          game={game}
+          playerCount={displayedPlayers.length}
+          playerName={isJoinedInCurrentSession ? effectivePlayerName : null}
+          isAdmin={isAdmin}
+          muted={muted}
+          onToggleMute={() => setMuted((m) => !m)}
+          onPrimaryHostAction={handleTopBarHostAction}
+        />
+      </div>
 
       {needsPreloadedSync && (
-        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="px-4 py-3 rounded-xl bg-[#2563EB]/20 border border-sky-400/40 text-sky-100 text-sm flex flex-wrap items-center justify-between gap-4">
+        <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="party-panel px-5 py-4 border-2 border-[#FFC24B] text-[#F5F7FB] text-sm flex flex-wrap items-center justify-between gap-4">
             <span>
               Your updated{' '}
-              <strong>
+              <strong className="text-[#FFC24B]">
                 {hasPlaceholderRoster && hasPlaceholderQuestions
                   ? `${DEFAULT_NOMINEES.length} UpCodes participants & ${DEFAULT_QUESTIONS.length} questions`
                   : hasPlaceholderQuestions
@@ -610,7 +624,7 @@ function PartyPortal() {
               type="button"
               disabled={hostBusy}
               onClick={() => void handleApplyPreloadedContent()}
-              className="px-4 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-[#0B1F3A] text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
+              className="party-btn-primary min-h-[48px] px-5 py-2 text-xs whitespace-nowrap cursor-pointer shrink-0"
             >
               {hostBusy ? 'Updating...' : 'Apply Live Now'}
             </button>
@@ -619,13 +633,13 @@ function PartyPortal() {
       )}
 
       {authBannerError && (
-        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
-          <div className="px-4 py-3 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-sm flex items-center justify-between gap-4">
+        <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="party-panel px-5 py-4 border-2 border-[#E0473B] text-[#F5F7FB] text-sm flex items-center justify-between gap-4">
             <span>{authBannerError}</span>
             <button
               type="button"
               onClick={() => setAuthBannerError('')}
-              className="text-xs font-semibold underline cursor-pointer shrink-0"
+              className="text-xs font-bold text-[#FFC24B] underline cursor-pointer shrink-0 min-h-[44px] px-2"
             >
               Dismiss
             </button>
@@ -633,13 +647,13 @@ function PartyPortal() {
         </div>
       )}
 
-      <main className="flex-1">
+      <main className="relative z-10 flex-1">
         {gameLoading ? (
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-20">
-            <div className="rounded-2xl border border-sky-300/20 bg-[#122B4D]/80 p-10 space-y-4 animate-pulse">
-              <div className="h-4 w-44 rounded bg-sky-300/20" />
-              <div className="h-9 w-2/3 rounded bg-sky-300/20" />
-              <div className="h-4 w-1/2 rounded bg-sky-300/15" />
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 py-20">
+            <div className="party-card p-10 space-y-5 animate-pulse">
+              <div className="h-4 w-44 rounded-full bg-[#DCE3F2]" />
+              <div className="h-10 w-2/3 rounded-2xl bg-[#DCE3F2]" />
+              <div className="h-5 w-1/2 rounded-full bg-[#DCE3F2]" />
             </div>
           </div>
         ) : !game || game.status === 'lobby' ? (

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import confetti from 'canvas-confetti';
-import { Award, Check, Copy, Crown } from 'lucide-react';
-import { EMBLEM_IMAGE_PATH } from '../constants/partyDefaults';
+import { Check, Copy, Crown } from 'lucide-react';
 import type { GameSession, RoundVote } from '../types/party';
 import { tallyRoundVotes } from '../utils/tally';
 import { playRevealFanfare } from '../utils/sound';
@@ -21,7 +20,6 @@ export function GrandFinaleView({
   muted,
 }: GrandFinaleViewProps) {
   const [copied, setCopied] = useState(false);
-  const [emblemFailed, setEmblemFailed] = useState(false);
 
   const summaryByQuestion = useMemo(() => {
     return game.questions.map((question, idx) => {
@@ -49,9 +47,9 @@ export function GrandFinaleView({
     const timer = window.setTimeout(() => {
       void confetti({
         particleCount: 110,
-        spread: 85,
-        origin: { y: 0.45 },
-        colors: ['#F59E0B', '#FCD34D', '#2563EB', '#93C5FD', '#FFFFFF'],
+        spread: 88,
+        origin: { y: 0.42 },
+        colors: ['#FFC24B', '#F5F7FB', '#2F6BFF', '#0F1E3D'],
       });
     }, 250);
 
@@ -81,99 +79,107 @@ export function GrandFinaleView({
   };
 
   return (
-    <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 space-y-8">
-      {/* Official Blueprint Title Block Header */}
-      <div className="rounded-2xl border-2 border-amber-400/50 bg-[#122B4D]/95 p-7 sm:p-10 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-8">
-        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
-          <div className="w-24 h-24 rounded-2xl overflow-hidden border-2 border-amber-400/60 bg-[#0B1F3A] shrink-0 shadow-lg">
-            {!emblemFailed ? (
-              <img
-                src={EMBLEM_IMAGE_PATH}
-                alt="UpCodes Year-End Gold Compass Emblem"
-                referrerPolicy="no-referrer"
-                onError={() => setEmblemFailed(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-amber-400">
-                <Award className="w-12 h-12" />
-              </div>
-            )}
-          </div>
-          <div className="space-y-2">
-            <p className="font-mono text-xs font-semibold text-amber-300 uppercase tracking-wider">
-              Grand Finale · Official Approved Sheet
-            </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold text-white leading-tight">
-              {game.title} Winners
-            </h1>
-            <p className="text-sm text-sky-200/80 tabular-nums">
-              {game.questions.length} Superlatives · {allSessionVotes.length} Total Ballots Cast ·{' '}
-              {lobbyCount} Teammates Joined
-            </p>
-          </div>
+    <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 space-y-8">
+      {/* Gold Trophy Emoji 🏆 Header */}
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: 'easeOut' }}
+        className="text-center space-y-4"
+      >
+        <div className="text-6xl sm:text-7xl leading-none" role="img" aria-label="Gold trophy">
+          🏆
         </div>
+        <p className="party-eyebrow">
+          GRAND FINALE · {game.questions.length} SUPERLATIVES · {allSessionVotes.length} TOTAL VOTES ·{' '}
+          {lobbyCount} TEAMMATES
+        </p>
+        <h1 className="font-display text-[40px] sm:text-[56px] lg:text-[64px] font-bold text-[#F5F7FB] leading-[1.06]">
+          {game.title} Winners
+        </h1>
+        <p className="font-hand text-2xl sm:text-3xl text-[#FFC24B]">
+          Official code-compliant hall of fame!
+        </p>
 
-        <button
-          type="button"
-          onClick={() => void handleCopySummary()}
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0B1F3A] font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-          <span>{copied ? 'Copied for Slack' : 'Copy Winners for Slack'}</span>
-        </button>
-      </div>
-
-      {/* 5-Question Stamped Awards Blueprint Grid */}
-      <div className="grid md:grid-cols-2 gap-5">
-        {summaryByQuestion.map((item, idx) => (
-          <motion.article
-            key={item.index}
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.32, delay: idx * 0.08 }}
-            className={`vellum-sheet rounded-2xl border border-slate-200 p-6 sm:p-7 text-slate-900 shadow-lg flex flex-col justify-between ${
-              idx === summaryByQuestion.length - 1 && summaryByQuestion.length % 2 === 1
-                ? 'md:col-span-2'
-                : ''
-            }`}
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={() => void handleCopySummary()}
+            className="party-btn-primary inline-flex items-center gap-2 px-6 min-h-[52px] text-base whitespace-nowrap cursor-pointer"
           >
-            <div>
-              <div className="flex items-start justify-between gap-4 mb-3">
-                <span className="font-mono text-xs font-semibold text-[#2563EB] tabular-nums">
-                  AWARD 0{item.index + 1}
-                </span>
-                <span className="gold-stamp px-2.5 py-0.5 rounded text-[11px] font-mono font-bold uppercase tracking-wide shrink-0">
-                  Approved
-                </span>
-              </div>
-              <p className="text-sm sm:text-base font-medium text-slate-600 leading-relaxed mb-5">
-                {item.question}
-              </p>
-            </div>
+            {copied ? <Check className="w-5 h-5" /> : <Copy className="w-5 h-5" />}
+            <span>{copied ? 'Copied for Slack' : 'Copy Winners for Slack'}</span>
+          </button>
+        </div>
+      </motion.div>
 
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-10 h-10 rounded-xl bg-[#0B1F3A] text-amber-400 flex items-center justify-center shrink-0">
-                  <Crown className="w-5 h-5" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-950 truncate">
-                    {item.winners.length > 0
-                      ? item.winners.map((w) => w.name).join(' & ')
-                      : 'No Votes Recorded'}
-                  </h2>
-                  {item.winners.length > 1 && (
-                    <p className="text-xs font-mono text-amber-700">Tied for 1st Place</p>
-                  )}
+      {/* Ranked Award Cards — First Card in Gold, Rest on Paper-White Cards */}
+      <div className="space-y-5">
+        {summaryByQuestion.map((item, idx) => {
+          const isFirstCard = idx === 0;
+          return (
+            <motion.article
+              key={item.index}
+              initial={isFirstCard ? { opacity: 0, scale: 0.75, rotate: -2 } : { opacity: 0, y: 24 }}
+              animate={isFirstCard ? { opacity: 1, scale: 1, rotate: 0 } : { opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: idx * 0.1, ease: 'easeOut' }}
+              className={`relative p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 ${
+                isFirstCard
+                  ? 'rounded-[24px] bg-[#FFC24B] text-[#0F1E3D] border-4 border-[#0F1E3D] shadow-[0_10px_0_#0F1E3D]'
+                  : 'party-card'
+              }`}
+            >
+              <div className="space-y-2 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span
+                    className={`text-[13px] font-bold uppercase tracking-[0.08em] tabular-nums ${
+                      isFirstCard ? 'text-[#0F1E3D]' : 'text-[#2F6BFF]'
+                    }`}
+                  >
+                    Award 0{item.index + 1} · Winner
+                  </span>
+                  <span className="party-stamp px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em]">
+                    APPROVED
+                  </span>
+                </div>
+                <p
+                  className={`text-base sm:text-lg font-semibold leading-snug ${
+                    isFirstCard ? 'text-[#0F1E3D]/85' : 'text-[#4A5670]'
+                  }`}
+                >
+                  {item.question}
+                </p>
+              </div>
+
+              <div
+                className={`flex items-center justify-between md:justify-end gap-4 pt-4 md:pt-0 border-t-2 md:border-t-0 shrink-0 ${
+                  isFirstCard ? 'border-[#0F1E3D]/20' : 'border-[#DCE3F2]'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-12 h-12 rounded-2xl bg-[#0F1E3D] text-[#FFC24B] flex items-center justify-center shrink-0">
+                    <Crown className="w-6 h-6" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0F1E3D] leading-tight">
+                      {item.winners.length > 0
+                        ? item.winners.map((w) => w.name).join(' & ')
+                        : 'No Votes Recorded'}
+                    </h2>
+                    <p
+                      className={`text-sm font-bold tabular-nums ${
+                        isFirstCard ? 'text-[#0F1E3D]' : 'text-[#4A5670]'
+                      }`}
+                    >
+                      {item.topVotes} {item.topVotes === 1 ? 'vote' : 'votes'} · {item.topPct}%
+                      {item.winners.length > 1 ? ' · Tied' : ''}
+                    </p>
+                  </div>
                 </div>
               </div>
-              <span className="font-mono text-xs font-semibold text-slate-600 shrink-0 tabular-nums">
-                {item.topVotes} {item.topVotes === 1 ? 'vote' : 'votes'} · {item.topPct}%
-              </span>
-            </div>
-          </motion.article>
-        ))}
+            </motion.article>
+          );
+        })}
       </div>
     </section>
   );

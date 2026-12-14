@@ -1,31 +1,36 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat", cursive;
 
-  --color-blueprint-950: #071529;
-  --color-blueprint-900: #0B1F3A;
-  --color-blueprint-800: #122B4D;
-  --color-blueprint-700: #1B3B66;
-  --color-upcodes-cobalt: #2563EB;
-  --color-upcodes-cobalt-hover: #1D4ED8;
-  --color-stamp-gold: #F59E0B;
-  --color-stamp-gold-dark: #D97706;
-  --color-vellum: #F8FAFC;
+  --color-party-blue: #2F6BFF;
+  --color-party-navy: #0F1E3D;
+  --color-party-panel: #182B52;
+  --color-party-paper: #F5F7FB;
+  --color-party-gold: #FFC24B;
+  --color-party-soft-blue: #B9C6E4;
+  --color-party-muted: #4A5670;
+  --color-party-red: #E0473B;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #0B1F3A;
-    color: #F1F5F9;
+    background-color: #2F6BFF;
+    color: #F5F7FB;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+    font-weight: 700;
     text-wrap: balance;
+  }
+
+  .font-hand {
+    font-family: var(--font-hand);
+    font-weight: 600;
   }
 
   .tabular-nums {
@@ -33,41 +38,143 @@
   }
 }
 
-/* Precision Architectural Blueprint Drafting Grid */
-.blueprint-grid {
-  background-color: #0B1F3A;
+/* Bright Blue Game-Show Blueprint Grid (48px CSS linear-gradient, zero images) */
+.bg-party-blue-grid {
+  background-color: #2F6BFF;
   background-image:
-    linear-gradient(to right, rgba(148, 197, 255, 0.09) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 197, 255, 0.09) 1px, transparent 1px),
-    linear-gradient(to right, rgba(148, 197, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 197, 255, 0.035) 1px, transparent 1px);
-  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
-/* Crisp Drafting Vellum Sheet */
-.vellum-sheet {
-  background-color: #FFFFFF;
+/* Deep Navy Lobby Blueprint Grid (48px CSS linear-gradient) */
+.bg-party-navy-grid {
+  background-color: #0F1E3D;
   background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
-  background-size: 28px 28px;
+    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
-/* Metallic Gold Approval Stamp effect */
-.gold-stamp {
-  border: 2px solid #D97706;
-  color: #B45309;
-  background: rgba(254, 243, 199, 0.92);
-  box-shadow: inset 0 0 0 2px rgba(217, 119, 6, 0.25);
-  transform: rotate(-4deg);
+/* Paper-White Game-Show Card with Solid Offset Shadow */
+.party-card {
+  background-color: #F5F7FB;
+  color: #0F1E3D;
+  border-radius: 24px;
+  box-shadow: 0 8px 0 rgba(15, 30, 61, 0.25);
 }
 
-.gold-stamp-dark {
-  border: 2px solid #F59E0B;
-  color: #FCD34D;
-  background: rgba(245, 158, 11, 0.14);
-  box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.28);
-  transform: rotate(-4deg);
+/* Secondary Navy Panel Card */
+.party-panel {
+  background-color: #182B52;
+  color: #F5F7FB;
+  border-radius: 24px;
+  box-shadow: 0 8px 0 rgba(15, 30, 61, 0.35);
+}
+
+/* Eyebrow Label */
+.party-eyebrow {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.3;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #FFC24B;
+}
+
+/* Chunky Primary Game Button (Gold bg, Navy text, Solid Offset Shadow + 4px press) */
+.party-btn-primary {
+  background-color: #FFC24B;
+  color: #0F1E3D;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  border-radius: 16px;
+  box-shadow: 0 6px 0 #0F1E3D;
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out, filter 120ms ease-out;
+}
+
+.party-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 7px 0 #0F1E3D;
+}
+
+.party-btn-primary:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #0F1E3D;
+}
+
+.party-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Secondary Outline Button (3px paper-white border, white text) */
+.party-btn-secondary {
+  background-color: transparent;
+  color: #F5F7FB;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  border: 3px solid #F5F7FB;
+  border-radius: 16px;
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.party-btn-secondary:hover:not(:disabled) {
+  background-color: rgba(245, 247, 251, 0.14);
+}
+
+.party-btn-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+/* Chunky Paper-White Text Input */
+.party-input {
+  background-color: #F5F7FB;
+  color: #0F1E3D;
+  border: 3px solid #DCE3F2;
+  border-radius: 16px;
+  font-family: var(--font-sans);
+  transition: border-color 150ms ease-out;
+}
+
+.party-input:focus {
+  border-color: #FFC24B;
+  outline: none;
+}
+
+/* Rotated Approval Stamp (Gold text & 4px gold border on deep navy badge for 10:1+ contrast) */
+.party-stamp {
+  background-color: #0F1E3D;
+  color: #FFC24B;
+  border: 4px solid #FFC24B;
+  border-radius: 12px;
+  transform: rotate(-6deg);
+  box-shadow: 0 4px 0 rgba(15, 30, 61, 0.35);
+}
+
+/* Paper-White Voting Tile */
+.party-vote-tile {
+  background-color: #F5F7FB;
+  color: #0F1E3D;
+  border-radius: 20px;
+  border: 3px solid transparent;
+  box-shadow: 0 6px 0 rgba(15, 30, 61, 0.25);
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.party-vote-tile:hover:not(:disabled) {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 0 rgba(15, 30, 61, 0.25);
+}
+
+.party-vote-tile-selected {
+  background-color: #FFC24B;
+  color: #0F1E3D;
+  border-radius: 20px;
+  border: 4px solid #0F1E3D;
+  box-shadow: 0 6px 0 #0F1E3D;
 }
 
 @media (prefers-reduced-motion: reduce) {
