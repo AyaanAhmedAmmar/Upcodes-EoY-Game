@@ -2,6 +2,7 @@ import type { PodiumGroup, RankedNominee, RoundVote } from '../types/party';
 
 const PLAYER_ID_KEY = 'upcodes_party_player_id_v1';
 const PLAYER_NAME_KEY = 'upcodes_party_player_name_v1';
+const TAB_CHECKED_IN_VERSION_KEY = 'upcodes_party_tab_checked_in_version_v1';
 
 export function getOrCreatePlayerId(): string {
   try {
@@ -34,6 +35,33 @@ export function savePlayerName(name: string): void {
     localStorage.setItem(PLAYER_NAME_KEY, name);
   } catch {
     // Ignore storage quota errors in private browsing.
+  }
+}
+
+export function getTabCheckedInVersion(): number | null {
+  try {
+    const raw = sessionStorage.getItem(TAB_CHECKED_IN_VERSION_KEY);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 1 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setTabCheckedInVersion(sessionVersion: number): void {
+  try {
+    sessionStorage.setItem(TAB_CHECKED_IN_VERSION_KEY, String(sessionVersion));
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+export function clearTabCheckedInVersion(): void {
+  try {
+    sessionStorage.removeItem(TAB_CHECKED_IN_VERSION_KEY);
+  } catch {
+    // Ignore storage errors.
   }
 }
 

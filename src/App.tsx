@@ -27,17 +27,22 @@ import {
   finishPartyGame,
   initializePartySession,
   joinLobby,
+  leaveLobby,
   removeLobbyPlayer,
   resetPartySession,
   revealRoundResults,
+  sendPlayerHeartbeat,
   startQuestionRound,
   submitVote,
   updatePartySetup,
 } from './services/partyService';
 import {
+  clearTabCheckedInVersion,
   getOrCreatePlayerId,
   getSavedPlayerName,
+  getTabCheckedInVersion,
   savePlayerName,
+  setTabCheckedInVersion,
 } from './utils/tally';
 import { playJoinChime } from './utils/sound';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -48,6 +53,10 @@ import { PodiumResultsView } from './components/PodiumResultsView';
 import { GrandFinaleView } from './components/GrandFinaleView';
 import { HostCommandBar } from './components/HostCommandBar';
 import { HostSetupDrawer } from './components/HostSetupDrawer';
+
+const HEARTBEAT_INTERVAL_MS = 20_000;
+const PRESENCE_TIMEOUT_MS = 50_000;
+const PRESENCE_SWEEP_MS = 5_000;
 
 function PartyPortal() {
   const gameId = DEFAULT_GAME_ID;
@@ -61,6 +70,10 @@ function PartyPortal() {
   // Local Guest Identity & UI Preferences
   const [playerId] = useState<string>(() => getOrCreatePlayerId());
   const [savedName, setSavedName] = useState<string>(() => getSavedPlayerName());
+  const [tabCheckedInVersion, setTabCheckedInVersionState] = useState<number | null>(() =>
+    getTabCheckedInVersion()
+  );
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [muted, setMuted] = useState<boolean>(false);
   const [presentationMode, setPresentationMode] = useState<boolean>(false);
   const [setupOpen, setSetupOpen] = useState<boolean>(false);
@@ -77,11 +90,21 @@ function PartyPortal() {
     name: string;
   } | null>(null);
 
-  const prevPlayersCountRef = useRef<number>(0);
+  const prevActivePlayersCountRef = useRef<number>(0);
+  const lastSeenStampMapRef = useRef<Map<string, number>>(new Map());
+  const localHeartbeatObservedRef = useRef<Map<string, number>>(new Map());
   const mutedRef = useRef<boolean>(muted);
   useEffect(() => {
     mutedRef.current = muted;
   }, [muted]);
+
+  // Lightweight local clock tick to expire closed/disconnected lobby tabs without extra Firestore reads
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, PRESENCE_SWEEP_MS);
+    return () => window.clearInterval(interval);
+  }, []);
 
   // 1. Firebase Auth Readiness Gate + Admin Verification
   useEffect(() => {
@@ -178,22 +201,35 @@ function PartyPortal() {
     const unsubscribe = onSnapshot(
       playersQuery,
       (snapshot) => {
+        const receivedAt = Date.now();
         const list: LobbyPlayer[] = snapshot.docs.map((d) => {
           const data = d.data();
+          const pid = String(data.playerId ?? d.id);
+          const lastSeen = data.lastSeenAt ?? null;
+          const joined = data.joinedAt ?? null;
+          const serverMs = lastSeen?.toMillis?.() ?? joined?.toMillis?.() ?? null;
+          const prevServerMs = lastSeenStampMapRef.current.get(pid);
+
+          // Record local arrival time whenever a player's heartbeat advances while this tab is open
+          if (serverMs !== null && prevServerMs !== undefined && serverMs > prevServerMs) {
+            localHeartbeatObservedRef.current.set(pid, receivedAt);
+          }
+          if (serverMs !== null) {
+            lastSeenStampMapRef.current.set(pid, serverMs);
+          }
+
           return {
-            playerId: String(data.playerId ?? d.id),
+            playerId: pid,
             gameId: String(data.gameId ?? gameId),
             name: String(data.name ?? 'Teammate'),
             sessionVersion: Number(data.sessionVersion ?? activeSessionVersion),
-            joinedAt: data.joinedAt ?? null,
+            joinedAt: joined,
+            lastSeenAt: lastSeen,
+            isOnline: typeof data.isOnline === 'boolean' ? data.isOnline : undefined,
           };
         });
         list.sort((a, b) => a.name.localeCompare(b.name));
-
-        if (list.length > prevPlayersCountRef.current && prevPlayersCountRef.current > 0) {
-          playJoinChime(mutedRef.current);
-        }
-        prevPlayersCountRef.current = list.length;
+        setNowMs(receivedAt);
         setPlayers(list);
       },
       (error) => {
@@ -255,33 +291,102 @@ function PartyPortal() {
   }, [authReady, gameId, activeSessionVersion, activeStatus, activeQuestionIndex]);
 
   const displayedPlayers = useMemo(() => {
+    const active = players.filter((p) => {
+      if (p.isOnline === false) return false;
+      const serverActiveMs = p.lastSeenAt?.toMillis?.() ?? p.joinedAt?.toMillis?.() ?? null;
+      // Local pending serverTimestamp write is fresh
+      if (serverActiveMs === null) return true;
+      const localObservedMs = localHeartbeatObservedRef.current.get(p.playerId);
+      const isFreshByServer = nowMs - serverActiveMs <= PRESENCE_TIMEOUT_MS;
+      const isFreshByLocalHeartbeat =
+        localObservedMs !== undefined && nowMs - localObservedMs <= PRESENCE_TIMEOUT_MS;
+      return isFreshByServer || isFreshByLocalHeartbeat;
+    });
+
     if (
       !optimisticJoined ||
       !game ||
       optimisticJoined.sessionVersion !== game.sessionVersion ||
-      players.some((p) => p.playerId === playerId)
+      active.some((p) => p.playerId === playerId)
     ) {
-      return players;
+      return active;
     }
     return [
-      ...players,
+      ...active,
       {
         playerId,
         gameId,
         name: optimisticJoined.name,
         sessionVersion: game.sessionVersion,
         joinedAt: null,
+        lastSeenAt: null,
+        isOnline: true,
       },
     ].sort((a, b) => a.name.localeCompare(b.name));
-  }, [players, optimisticJoined, game, playerId, gameId]);
+  }, [players, nowMs, optimisticJoined, game, playerId, gameId]);
+
+  // Play soft chime when another active teammate arrives
+  useEffect(() => {
+    if (
+      displayedPlayers.length > prevActivePlayersCountRef.current &&
+      prevActivePlayersCountRef.current > 0
+    ) {
+      playJoinChime(mutedRef.current);
+    }
+    prevActivePlayersCountRef.current = displayedPlayers.length;
+  }, [displayedPlayers.length]);
 
   const currentPlayerRecord = useMemo(
     () => displayedPlayers.find((p) => p.playerId === playerId) ?? null,
     [displayedPlayers, playerId]
   );
 
-  const isJoinedInCurrentSession = Boolean(currentPlayerRecord);
+  // Only consider this browser tab checked in if this tab actively joined/refreshed into the current session
+  const isJoinedInCurrentSession = Boolean(
+    game &&
+      tabCheckedInVersion === game.sessionVersion &&
+      (currentPlayerRecord ||
+        (optimisticJoined && optimisticJoined.sessionVersion === game.sessionVersion))
+  );
   const effectivePlayerName = currentPlayerRecord?.name || savedName;
+
+  // Keep player's live presence fresh while this tab is open, and mark offline cleanly on tab close
+  const isTabCheckedInForCommittedSession = Boolean(
+    activeSessionVersion !== null && tabCheckedInVersion === activeSessionVersion
+  );
+
+  useEffect(() => {
+    if (!isTabCheckedInForCommittedSession || activeSessionVersion === null) return;
+
+    const beat = () => {
+      void sendPlayerHeartbeat(gameId, playerId);
+    };
+
+    // Immediately renew presence on tab refresh / mount
+    beat();
+
+    const interval = window.setInterval(beat, HEARTBEAT_INTERVAL_MS);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        beat();
+      }
+    };
+
+    const handlePageHide = () => {
+      // Best-effort instant offline signal when user closes tab/browser
+      void leaveLobby(gameId, playerId).catch(() => {});
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [isTabCheckedInForCommittedSession, activeSessionVersion, gameId, playerId]);
 
   const myCurrentVote = useMemo(
     () =>
@@ -338,7 +443,20 @@ function PartyPortal() {
     savePlayerName(trimmed);
     setSavedName(trimmed);
     await joinLobby(gameId, game.sessionVersion, playerId, trimmed);
+    setTabCheckedInVersion(game.sessionVersion);
+    setTabCheckedInVersionState(game.sessionVersion);
     setOptimisticJoined({ sessionVersion: game.sessionVersion, name: trimmed });
+  };
+
+  const handleLeaveLobby = async () => {
+    clearTabCheckedInVersion();
+    setTabCheckedInVersionState(null);
+    setOptimisticJoined(null);
+    try {
+      await leaveLobby(gameId, playerId);
+    } catch {
+      // Even if doc was already removed by host, local leave state is cleared cleanly.
+    }
   };
 
   const handleCastVote = async (nomineeName: string) => {
@@ -396,6 +514,8 @@ function PartyPortal() {
     if (!game || !isAdmin) return;
     setHostBusy(true);
     try {
+      clearTabCheckedInVersion();
+      setTabCheckedInVersionState(null);
       setOptimisticJoined(null);
       await resetPartySession(gameId, game.sessionVersion + 1);
     } finally {
@@ -416,6 +536,8 @@ function PartyPortal() {
   const handleRemovePlayer = async (targetPlayerId: string) => {
     if (!isAdmin) return;
     if (targetPlayerId === playerId) {
+      clearTabCheckedInVersion();
+      setTabCheckedInVersionState(null);
       setOptimisticJoined(null);
     }
     await removeLobbyPlayer(gameId, targetPlayerId);
@@ -532,6 +654,7 @@ function PartyPortal() {
             hostEmail={user?.email ?? null}
             presentationMode={presentationMode}
             onJoinLobby={handleJoinLobby}
+            onLeaveLobby={handleLeaveLobby}
             onLaunchRoom={handleLaunchRoom}
             onHostSignIn={handleHostSignIn}
             onRemovePlayer={isAdmin ? handleRemovePlayer : undefined}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Check, Compass, Edit3, Users, X } from 'lucide-react';
+import { ArrowRight, Check, Compass, Edit3, LogOut, Users, X } from 'lucide-react';
 import { HERO_IMAGE_PATH } from '../constants/partyDefaults';
 import type { GameSession, LobbyPlayer } from '../types/party';
 import { getInitials } from '../utils/tally';
@@ -16,6 +16,7 @@ interface WelcomeLobbyViewProps {
   hostEmail: string | null;
   presentationMode: boolean;
   onJoinLobby: (name: string) => Promise<void>;
+  onLeaveLobby: () => Promise<void>;
   onLaunchRoom: () => Promise<void>;
   onHostSignIn: () => Promise<void>;
   onRemovePlayer?: (playerId: string) => Promise<void>;
@@ -32,6 +33,7 @@ export function WelcomeLobbyView({
   hostEmail,
   presentationMode,
   onJoinLobby,
+  onLeaveLobby,
   onLaunchRoom,
   onHostSignIn,
   onRemovePlayer,
@@ -375,17 +377,27 @@ export function WelcomeLobbyView({
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNameInput(currentPlayerName);
-                        setIsEditingName(true);
-                      }}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] cursor-pointer shrink-0"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Edit</span>
-                    </button>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNameInput(currentPlayerName);
+                          setIsEditingName(true);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onLeaveLobby()}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-red-600 cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Leave</span>
+                      </button>
+                    </div>
                   </div>
 
                   <p className="text-sm text-slate-600 leading-relaxed">

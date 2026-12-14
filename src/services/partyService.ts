@@ -53,9 +53,41 @@ export async function joinLobby(
       name,
       sessionVersion,
       joinedAt: serverTimestamp(),
+      lastSeenAt: serverTimestamp(),
+      isOnline: true,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function sendPlayerHeartbeat(
+  gameId: string,
+  playerId: string
+): Promise<void> {
+  const path = `games/${gameId}/players/${playerId}`;
+  try {
+    await updateDoc(doc(db, 'games', gameId, 'players', playerId), {
+      lastSeenAt: serverTimestamp(),
+      isOnline: true,
+    });
+  } catch {
+    // Silently ignore transient heartbeat errors (e.g. player removed by host or offline blip).
+  }
+}
+
+export async function leaveLobby(
+  gameId: string,
+  playerId: string
+): Promise<void> {
+  const path = `games/${gameId}/players/${playerId}`;
+  try {
+    await updateDoc(doc(db, 'games', gameId, 'players', playerId), {
+      lastSeenAt: serverTimestamp(),
+      isOnline: false,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

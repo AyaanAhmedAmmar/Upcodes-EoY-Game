@@ -23,6 +23,8 @@ export interface LobbyPlayer {
   name: string;
   sessionVersion: number;
   joinedAt?: Timestamp | null;
+  lastSeenAt?: Timestamp | null;
+  isOnline?: boolean;
 }
 
 export interface RoundVote {

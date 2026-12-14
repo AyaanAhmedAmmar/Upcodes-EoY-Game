@@ -105,9 +105,18 @@
           "type": "string",
           "format": "date-time",
           "description": "Server timestamp when the player entered or updated their name."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the player's latest active presence heartbeat."
+        },
+        "isOnline": {
+          "type": "boolean",
+          "description": "Whether the player is actively present in the lobby (false after explicit leave or pagehide)."
         }
       },
-      "required": ["playerId", "gameId", "name", "sessionVersion", "joinedAt"]
+      "required": ["playerId", "gameId", "name", "sessionVersion", "joinedAt", "lastSeenAt", "isOnline"]
     },
     "RoundVote": {
       "title": "RoundVote",

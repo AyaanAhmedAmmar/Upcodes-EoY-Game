@@ -88,13 +88,15 @@ service cloud.firestore {
 
     function isValidPlayer(data, gameId, playerId) {
       return data.keys().hasAll(['playerId', 'gameId', 'name', 'sessionVersion', 'joinedAt']) &&
-      data.keys().hasOnly(['playerId', 'gameId', 'name', 'sessionVersion', 'joinedAt']) &&
+      data.keys().hasOnly(['playerId', 'gameId', 'name', 'sessionVersion', 'joinedAt', 'lastSeenAt', 'isOnline']) &&
       data.playerId is string && data.playerId.size() >= 4 && data.playerId.size() <= 64 &&
       data.playerId.matches('^[a-zA-Z0-9_\\-]+$') && data.playerId == playerId &&
       data.gameId is string && data.gameId == gameId &&
       data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
       data.sessionVersion is int && data.sessionVersion >= 1 && data.sessionVersion <= 10000 &&
-      data.joinedAt is timestamp;
+      data.joinedAt is timestamp &&
+      (!('lastSeenAt' in data) || data.lastSeenAt is timestamp) &&
+      (!('isOnline' in data) || data.isOnline is bool);
     }
 
     function isValidVote(data, gameId, voteId) {
@@ -200,6 +202,8 @@ service cloud.firestore {
           isValidId(playerId) &&
           isValidPlayer(incoming(), gameId, playerId) &&
           incoming().joinedAt == request.time &&
+          (!('lastSeenAt' in incoming()) || incoming().lastSeenAt == request.time) &&
+          (!('isOnline' in incoming()) || incoming().isOnline == true) &&
           exists(/databases/$(database)/documents/games/$(gameId)) &&
           incoming().sessionVersion == get(/databases/$(database)/documents/games/$(gameId)).data.sessionVersion;
 
@@ -208,10 +212,22 @@ service cloud.firestore {
           isValidPlayer(incoming(), gameId, playerId) &&
           incoming().playerId == existing().playerId &&
           incoming().gameId == existing().gameId &&
-          incoming().joinedAt == request.time &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sessionVersion', 'joinedAt']) &&
           exists(/databases/$(database)/documents/games/$(gameId)) &&
-          incoming().sessionVersion == get(/databases/$(database)/documents/games/$(gameId)).data.sessionVersion;
+          incoming().sessionVersion == get(/databases/$(database)/documents/games/$(gameId)).data.sessionVersion && (
+            // Action 1: Rejoin lobby or update display name
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sessionVersion', 'joinedAt', 'lastSeenAt', 'isOnline']) &&
+              incoming().joinedAt == request.time &&
+              (!('lastSeenAt' in incoming()) || incoming().lastSeenAt == request.time)
+            ) ||
+            // Action 2: Presence heartbeat or clean tab-close/leave
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['lastSeenAt', 'isOnline']) &&
+              incoming().joinedAt == existing().joinedAt &&
+              'lastSeenAt' in incoming() &&
+              incoming().lastSeenAt == request.time
+            )
+          );
 
         allow delete: if isAdmin() && isValidId(gameId) && isValidId(playerId);
       }
