@@ -55,8 +55,8 @@ import { HostCommandBar } from './components/HostCommandBar';
 import { HostSetupDrawer } from './components/HostSetupDrawer';
 import { PartyBackdropShapes } from './components/PartyBackdropShapes';
 
-const HEARTBEAT_INTERVAL_MS = 20_000;
-const PRESENCE_TIMEOUT_MS = 50_000;
+const HEARTBEAT_INTERVAL_MS = 45_000;
+const PRESENCE_TIMEOUT_MS = 105_000;
 const PRESENCE_SWEEP_MS = 5_000;
 
 function PartyPortal() {
@@ -292,8 +292,11 @@ function PartyPortal() {
   }, [authReady, gameId, activeSessionVersion, activeStatus, activeQuestionIndex]);
 
   const displayedPlayers = useMemo(() => {
+    const isLobbyPhase = activeStatus === 'lobby';
     const active = players.filter((p) => {
       if (p.isOnline === false) return false;
+      // Only expire stale heartbeats while waiting in the lobby (heartbeats pause during active rounds to save Firestore reads)
+      if (!isLobbyPhase) return true;
       const serverActiveMs = p.lastSeenAt?.toMillis?.() ?? p.joinedAt?.toMillis?.() ?? null;
       // Local pending serverTimestamp write is fresh
       if (serverActiveMs === null) return true;
@@ -324,7 +327,7 @@ function PartyPortal() {
         isOnline: true,
       },
     ].sort((a, b) => a.name.localeCompare(b.name));
-  }, [players, nowMs, optimisticJoined, game, playerId, gameId]);
+  }, [players, activeStatus, nowMs, optimisticJoined, game, playerId, gameId]);
 
   // Play soft chime when another active teammate arrives
   useEffect(() => {
@@ -359,11 +362,25 @@ function PartyPortal() {
   useEffect(() => {
     if (!isTabCheckedInForCommittedSession || activeSessionVersion === null) return;
 
+    const handlePageHide = () => {
+      // Best-effort instant offline signal when user closes tab/browser
+      void leaveLobby(gameId, playerId).catch(() => {});
+    };
+
+    window.addEventListener('pagehide', handlePageHide);
+
+    // Pause periodic presence heartbeats once voting starts so 40+ players stay well within Firestore read quotas
+    if (activeStatus !== 'lobby') {
+      return () => {
+        window.removeEventListener('pagehide', handlePageHide);
+      };
+    }
+
     const beat = () => {
       void sendPlayerHeartbeat(gameId, playerId);
     };
 
-    // Immediately renew presence on tab refresh / mount
+    // Immediately renew presence on lobby mount / tab refresh
     beat();
 
     const interval = window.setInterval(beat, HEARTBEAT_INTERVAL_MS);
@@ -374,20 +391,14 @@ function PartyPortal() {
       }
     };
 
-    const handlePageHide = () => {
-      // Best-effort instant offline signal when user closes tab/browser
-      void leaveLobby(gameId, playerId).catch(() => {});
-    };
-
     document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('pagehide', handlePageHide);
 
     return () => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
     };
-  }, [isTabCheckedInForCommittedSession, activeSessionVersion, gameId, playerId]);
+  }, [isTabCheckedInForCommittedSession, activeSessionVersion, activeStatus, gameId, playerId]);
 
   const myCurrentVote = useMemo(
     () =>
