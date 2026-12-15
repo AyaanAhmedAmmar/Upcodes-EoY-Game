@@ -121,11 +121,13 @@ export function PodiumResultsView({
                       ? getInitials(secondPlace.nominees[0].name)
                       : `${secondPlace.nominees.length}×`}
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     {secondPlace.nominees.map((nominee) => (
                       <h3
                         key={nominee.name}
-                        className="font-display text-2xl font-bold text-[#0F1E3D] leading-snug"
+                        className={`font-display font-bold text-[#0F1E3D] leading-snug break-words ${
+                          nominee.name.length > 18 ? 'text-xl' : 'text-2xl'
+                        }`}
                       >
                         {nominee.name}
                       </h3>
@@ -169,11 +171,15 @@ export function PodiumResultsView({
                       ? `Co-Winners (${firstPlace.nominees.length}-Way Tie)`
                       : 'Winner · 1st Place'}
                   </p>
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 min-w-0">
                     {firstPlace.nominees.map((nominee) => (
                       <h2
                         key={nominee.name}
-                        className="font-display text-3xl sm:text-4xl font-bold text-[#0F1E3D] leading-tight"
+                        className={`font-display font-bold text-[#0F1E3D] leading-tight break-words ${
+                          firstPlace.nominees.length > 1 || nominee.name.length > 18
+                            ? 'text-2xl sm:text-3xl'
+                            : 'text-3xl sm:text-4xl'
+                        }`}
                       >
                         {nominee.name}
                       </h2>
@@ -207,11 +213,13 @@ export function PodiumResultsView({
                       ? getInitials(thirdPlace.nominees[0].name)
                       : `${thirdPlace.nominees.length}×`}
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0">
                     {thirdPlace.nominees.map((nominee) => (
                       <h3
                         key={nominee.name}
-                        className="font-display text-xl font-bold text-[#0F1E3D] leading-snug"
+                        className={`font-display font-bold text-[#0F1E3D] leading-snug break-words ${
+                          nominee.name.length > 18 ? 'text-lg' : 'text-xl'
+                        }`}
                       >
                         {nominee.name}
                       </h3>
